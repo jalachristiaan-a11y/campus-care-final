@@ -648,11 +648,57 @@ router.patch('/students/:studentId/cor', authenticateSession, async (req, res) =
   }
 });
 
+// Administrators can block/unblock a student's ability to file new complaints
+// (enforced in POST /api/complaints). Existing complaints are unaffected.
+router.patch('/students/:studentId/submission-blocked', authenticateSession, async (req, res) => {
+  if (!ADMIN_ROLES.includes(req.user.role)) {
+    return res.status(403).json({ message: 'Only administrators can change submission access.' });
+  }
+  const studentId = typeof req.params.studentId === 'string' ? req.params.studentId : '';
+  const isSubmissionBlocked = req.body?.isSubmissionBlocked;
+  if (typeof isSubmissionBlocked !== 'boolean') {
+    return res.status(400).json({ message: 'Provide whether submissions should be blocked.' });
+  }
+  try {
+    const result = await db.query(
+      `UPDATE users
+       SET is_submission_blocked = $1
+       WHERE id = $2 AND role = 'student'
+       RETURNING id, full_name, email, is_submission_blocked`,
+      [isSubmissionBlocked, studentId],
+    );
+    if (!result.rows[0]) {
+      return res.status(404).json({ message: 'Student account not found.' });
+    }
+    return res.json({ student: result.rows[0] });
+  } catch (error) {
+    console.error('Submission-block toggle error:', error);
+    return res.status(500).json({ message: 'Unable to update submission access.' });
+  }
+});
+
+// Public department list for the registration form (no account data exposed).
+router.get('/departments', async (_req, res) => {
+  try {
+    const result = await db.query(
+      'SELECT id, name FROM departments ORDER BY name',
+    );
+    return res.json({ departments: result.rows });
+  } catch (error) {
+    console.error('Department list error:', error);
+    return res.status(500).json({ message: 'Unable to load departments.' });
+  }
+});
+
 // ==========================================
 // REGISTER ROUTE (POST /api/auth/register)
 // ==========================================
 router.post('/register', limitRegistrationRequests, async (req, res) => {
   const { id, first_name, last_name, full_name, email, password } = req.body || {};
+  const rawDepartmentId = req.body?.department_id ?? req.body?.departmentId;
+  const departmentId = (rawDepartmentId === undefined || rawDepartmentId === null || rawDepartmentId === '')
+    ? null
+    : Number(rawDepartmentId);
   const studentId = typeof id === 'string'
     ? id.trim().replace(/^(\d{4})(\d{4,5})$/, '$1-$2')
     : '';
@@ -668,6 +714,7 @@ router.post('/register', limitRegistrationRequests, async (req, res) => {
     !fullName ||
     fullName.length > 100 ||
     !WMSU_EMAIL_PATTERN.test(normalizedEmail) ||
+    (departmentId !== null && (!Number.isInteger(departmentId) || departmentId < 1)) ||
     typeof password !== 'string' ||
     password.length < PASSWORD_MIN_LENGTH ||
     Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES
@@ -691,6 +738,16 @@ router.post('/register', limitRegistrationRequests, async (req, res) => {
       return res.status(409).json({ message: 'An account with this student ID or email already exists.' });
     }
 
+    if (departmentId !== null) {
+      const department = await db.query(
+        'SELECT id FROM departments WHERE id = $1',
+        [departmentId],
+      );
+      if (!department.rows[0]) {
+        return res.status(400).json({ message: 'Choose a valid college/department.' });
+      }
+    }
+
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const result = await db.query(
@@ -703,7 +760,7 @@ router.post('/register', limitRegistrationRequests, async (req, res) => {
         fullName,
         normalizedEmail,
         hashedPassword,
-        null,
+        departmentId,
         'student'
       ]
     );
@@ -718,6 +775,9 @@ router.post('/register', limitRegistrationRequests, async (req, res) => {
   } catch (error) {
     if (error.code === '23505') {
       return res.status(409).json({ message: 'An account with this student ID or email already exists.' });
+    }
+    if (error.code === '23503') {
+      return res.status(400).json({ message: 'Choose a valid college/department.' });
     }
 
     console.error('Registration Error:', error);

@@ -13,12 +13,24 @@ export default function Register({ onBackToLogin }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [departments, setDepartments] = useState([]);
+  const [departmentId, setDepartmentId] = useState('');
   const redirectTimerRef = useRef(null);
 
   useEffect(() => () => {
     if (redirectTimerRef.current) {
       window.clearTimeout(redirectTimerRef.current);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/auth/departments')
+      .then((result) => {
+        if (active) setDepartments(result.departments || []);
+      })
+      .catch(() => { /* department stays optional/unavailable */ });
+    return () => { active = false; };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -42,6 +54,7 @@ export default function Register({ onBackToLogin }) {
           full_name: fullName,
           email,
           password,
+          department_id: departmentId ? Number(departmentId) : null,
         }),
       });
 
@@ -154,6 +167,26 @@ export default function Register({ onBackToLogin }) {
                   style={{ width: '100%', padding: '8px', marginTop: '4px' }}
                 />
               </div>
+
+              {departments.length > 0 && (
+                <div className="form-group" style={{ marginBottom: '12px' }}>
+                  <label htmlFor="register-department">College / Department (optional)</label>
+                  <select
+                    id="register-department"
+                    name="department"
+                    value={departmentId}
+                    onChange={(e) => setDepartmentId(e.target.value)}
+                    style={{ width: '100%', padding: '8px', marginTop: '4px' }}
+                  >
+                    <option value="">Select your college/department</option>
+                    {departments.map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {department.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="form-group" style={{ marginBottom: '16px' }}>
                 <div className="form-password-label">

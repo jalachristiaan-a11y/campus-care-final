@@ -75,6 +75,7 @@ const formatComplaint = (row, { includeReviewerId = false, includeAttachmentData
     submittedByName: row.submitted_by_name,
     studentId: row.student_id,
     studentDepartment: row.student_department || '',
+    studentSubmissionBlocked: Boolean(row.student_submission_blocked),
     // List payloads omit the (potentially ~2 MB) base64 data; clients fetch
     // GET /api/complaints/:publicId for the full attachment on demand.
     attachment: row.attachment
@@ -123,7 +124,7 @@ router.get('/', async (req, res) => {
           `SELECT c.public_id, c.category, c.title, c.description, c.location, c.urgency, c.status,
                   c.department, c.assigned_admin_id, reviewer.full_name AS reviewer_name,
                   c.created_at, c.updated_at, c.submitted_by,
-                  c.submitted_by_name, c.student_id, c.resolved_at, c.attachment, d.name AS student_department
+                  c.submitted_by_name, c.student_id, c.resolved_at, c.attachment, u.is_submission_blocked AS student_submission_blocked, d.name AS student_department
            FROM complaints c
            LEFT JOIN users u ON u.id = c.user_id
            LEFT JOIN departments d ON d.id = u.department_id
@@ -136,7 +137,7 @@ router.get('/', async (req, res) => {
           `SELECT c.public_id, c.category, c.title, c.description, c.location, c.urgency, c.status,
                   c.department, c.assigned_admin_id, reviewer.full_name AS reviewer_name,
                   c.created_at, c.updated_at, c.submitted_by,
-                  c.submitted_by_name, c.student_id, c.resolved_at, c.attachment, d.name AS student_department
+                  c.submitted_by_name, c.student_id, c.resolved_at, c.attachment, u.is_submission_blocked AS student_submission_blocked, d.name AS student_department
            FROM complaints c
            LEFT JOIN users u ON u.id = c.user_id
            LEFT JOIN departments d ON d.id = u.department_id
@@ -196,7 +197,7 @@ router.get('/:complaintId', async (req, res) => {
       `SELECT c.public_id, c.category, c.title, c.description, c.location, c.urgency, c.status,
               c.department, c.assigned_admin_id, reviewer.full_name AS reviewer_name,
               c.created_at, c.updated_at, c.submitted_by,
-              c.submitted_by_name, c.student_id, c.resolved_at, c.attachment, d.name AS student_department
+              c.submitted_by_name, c.student_id, c.resolved_at, c.attachment, u.is_submission_blocked AS student_submission_blocked, d.name AS student_department
        FROM complaints c
        LEFT JOIN users u ON u.id = c.user_id
        LEFT JOIN departments d ON d.id = u.department_id
@@ -260,12 +261,17 @@ router.post('/', authorizeRoles('student'), async (req, res) => {
 
   try {
     const eligibility = await db.query(
-      `SELECT email_verified_at, cor_status
+      `SELECT email_verified_at, cor_status, is_submission_blocked
        FROM users
        WHERE id = $1 AND role = 'student'`,
       [req.user.id],
     );
     const student = eligibility.rows[0];
+    if (student?.is_submission_blocked) {
+      return res.status(403).json({
+        message: 'Your submission access is currently blocked by an administrator. Please contact the student affairs office.',
+      });
+    }
     if (!student?.email_verified_at) {
       return res.status(403).json({
         message: 'Verify your WMSU email before filing a complaint.',

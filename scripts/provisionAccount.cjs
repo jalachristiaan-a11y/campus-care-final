@@ -3,7 +3,8 @@ require('../config/loadEnv.cjs');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db.cjs');
 
-const [id, fullName, email, role = 'student'] = process.argv.slice(2);
+const [id, fullName, email, role = 'student', departmentArg] = process.argv.slice(2);
+const departmentId = departmentArg === undefined ? null : Number(departmentArg);
 const password = process.env.CAMPUSCARE_PROVISION_PASSWORD;
 const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
@@ -20,13 +21,16 @@ const validInput = (
     : normalizedEmail !== 'superadmin@wmsu.edu.ph') &&
   typeof password === 'string' &&
   password.length >= 8 &&
-  Buffer.byteLength(password, 'utf8') <= 72
+  Buffer.byteLength(password, 'utf8') <= 72 &&
+  (departmentArg === undefined
+    ? true
+    : Number.isInteger(departmentId) && departmentId >= 1)
 );
 
 const provisionAccount = async () => {
   if (!validInput) {
     throw new Error(
-      'Usage: npm run account:add -- <id> "<full name>" <wmsu-email> [student|admin|superadmin]. Superadmin must use superadmin@wmsu.edu.ph. Set CAMPUSCARE_PROVISION_PASSWORD to an 8-72 byte password first.'
+      'Usage: npm run account:add -- <id> "<full name>" <wmsu-email> [student|admin|superadmin] [department-id]. Superadmin must use superadmin@wmsu.edu.ph. Set CAMPUSCARE_PROVISION_PASSWORD to an 8-72 byte password first.'
     );
   }
 
@@ -39,8 +43,8 @@ const provisionAccount = async () => {
     await client.query(
       `INSERT INTO users
          (id, full_name, email, password_hash, role, department_id, is_active, must_change_password)
-       VALUES ($1, $2, $3, $4, $5, NULL, TRUE, $6)`,
-      [id.trim(), fullName.trim(), normalizedEmail, passwordHash, role, role !== 'student']
+       VALUES ($1, $2, $3, $4, $5, $7, TRUE, $6)`,
+      [id.trim(), fullName.trim(), normalizedEmail, passwordHash, role, role !== 'student', departmentId]
     );
     if (role === 'admin' || role === 'superadmin') {
       await client.query(
@@ -77,7 +81,9 @@ provisionAccount()
       ? 'An active Super Admin account already exists.'
       : error.code === '23505'
         ? 'That ID or email is already in use.'
-        : error.message;
+        : error.code === '23503'
+          ? 'That department does not exist.'
+          : error.message;
     console.error('Account provisioning failed:', message);
     process.exitCode = 1;
   })

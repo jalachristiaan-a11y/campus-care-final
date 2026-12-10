@@ -29,6 +29,8 @@ test.describe('CampusCare API integration', { skip: !RUN_INTEGRATION && 'set CAM
   let studentCookie;
   let adminCookie;
   let complaintId;
+  let departmentId;
+  let registeredStudentId;
 
   const api = async (method, requestPath, cookie, body) => {
     const res = await fetch(base + requestPath, {
@@ -68,6 +70,11 @@ test.describe('CampusCare API integration', { skip: !RUN_INTEGRATION && 'set CAM
        VALUES ($1, $2, $3, $4, 'admin', TRUE, FALSE)`,
       [adminUserId, 'Integration Admin', adminEmail, await bcrypt.hash('AdminPass1', 12)],
     );
+    const department = await db.query(
+      'INSERT INTO departments (name, email) VALUES ($1, $2) RETURNING id',
+      [`Integration Department ${runId}`, `dept-${runId}@wmsu.edu.ph`],
+    );
+    departmentId = department.rows[0].id;
     // Filler rows proving export truncation (deleted in after()).
     await db.query(
       `INSERT INTO complaints (public_id, user_id, submitted_by, submitted_by_name, student_id, category, title, description, location, urgency)
@@ -99,8 +106,11 @@ test.describe('CampusCare API integration', { skip: !RUN_INTEGRATION && 'set CAM
     if (server) server.kill();
     if (db) {
       await db.query('DELETE FROM complaints WHERE public_id LIKE $1', [`${fillerPrefix}%`]).catch(() => {});
-      await db.query('DELETE FROM complaints WHERE user_id IN ($1, $2)', [studentId, adminUserId]).catch(() => {});
-      await db.query('DELETE FROM users WHERE id IN ($1, $2)', [studentId, adminUserId]).catch(() => {});
+      await db.query('DELETE FROM complaints WHERE user_id IN ($1, $2, $3)', [studentId, adminUserId, registeredStudentId || '']).catch(() => {});
+      await db.query('DELETE FROM users WHERE id IN ($1, $2, $3)', [studentId, adminUserId, registeredStudentId || '']).catch(() => {});
+      if (departmentId) {
+        await db.query('DELETE FROM departments WHERE id = $1', [departmentId]).catch(() => {});
+      }
       await db.end().catch(() => {});
     }
   });
@@ -175,6 +185,66 @@ test.describe('CampusCare API integration', { skip: !RUN_INTEGRATION && 'set CAM
     const firstLine = (await csv.text()).split('\n')[0];
     assert.match(firstLine, /Resolution Date/);
     assert.doesNotMatch(firstLine, /estimated/);
+  });
+
+  test('departments list is public and registration stores department_id', async () => {
+    const listed = await fetch(base + '/api/auth/departments');
+    assert.equal(listed.status, 200);
+    const { departments } = await listed.json();
+    assert.ok(departments.some((d) => d.id === departmentId), 'temp department should be listed');
+
+    const numericBase = 10000 + (Date.now() % 80000);
+    registeredStudentId = `2099-${numericBase}`;
+    const registered = await api('POST', '/api/auth/register', null, {
+      id: registeredStudentId,
+      first_name: 'Dept',
+      last_name: 'Tester',
+      email: `dept-${runId}@wmsu.edu.ph`,
+      password: 'StudentPass1',
+      department_id: departmentId,
+    });
+    assert.equal(registered.status, 201, registered.text.slice(0, 200));
+    assert.equal(registered.json.user.department_id, departmentId);
+
+    const bogus = await api('POST', '/api/auth/register', null, {
+      id: `2099-${numericBase + 1}`,
+      first_name: 'Bad',
+      last_name: 'Dept',
+      email: `baddept-${runId}@wmsu.edu.ph`,
+      password: 'StudentPass1',
+      department_id: 999999,
+    });
+    assert.equal(bogus.status, 400, bogus.text.slice(0, 200));
+    assert.match(bogus.json.message, /department/i);
+  });
+
+  test('blocked students cannot file complaints until an admin unblocks them', async () => {
+    const payload = {
+      category: 'Other',
+      title: 'Integration blocked check',
+      description: 'should be rejected while blocked',
+      location: '',
+      urgency: 1,
+      attachment: null,
+    };
+
+    const selfToggle = await api('PATCH', `/api/auth/students/${studentId}/submission-blocked`, studentCookie, { isSubmissionBlocked: true });
+    assert.equal(selfToggle.status, 403, 'students must not toggle their own block');
+
+    const blocked = await api('PATCH', `/api/auth/students/${studentId}/submission-blocked`, adminCookie, { isSubmissionBlocked: true });
+    assert.equal(blocked.status, 200, blocked.text.slice(0, 200));
+    assert.equal(blocked.json.student.is_submission_blocked, true);
+
+    const whileBlocked = await api('POST', '/api/complaints', studentCookie, payload);
+    assert.equal(whileBlocked.status, 403, whileBlocked.text.slice(0, 200));
+    assert.match(whileBlocked.json.message, /submission access is currently blocked/i);
+
+    const unblocked = await api('PATCH', `/api/auth/students/${studentId}/submission-blocked`, adminCookie, { isSubmissionBlocked: false });
+    assert.equal(unblocked.status, 200, unblocked.text.slice(0, 200));
+    assert.equal(unblocked.json.student.is_submission_blocked, false);
+
+    const afterUnblock = await api('POST', '/api/complaints', studentCookie, payload);
+    assert.equal(afterUnblock.status, 201, afterUnblock.text.slice(0, 200));
   });
 
   test('unauthenticated and malformed requests get JSON errors', async () => {

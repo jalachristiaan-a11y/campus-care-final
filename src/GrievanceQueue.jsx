@@ -64,6 +64,7 @@ const mapComplaintToCase = (complaint, slaSettings) => {
     filer: complaint.submittedByName || complaint.submittedBy || 'Student',
     studentId: complaint.studentId || '',
     studentDepartment: complaint.studentDepartment || '',
+    studentSubmissionBlocked: Boolean(complaint.studentSubmissionBlocked),
     description: complaint.description || '',
     location: complaint.location || '',
     attachment: complaint.attachment || null,
@@ -135,6 +136,8 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
   const [activeTab, setActiveTab] = useState('All Cases');
   const [openMenuId, setOpenMenuId] = useState(null);
   const [selectedCase, setSelectedCase] = useState(null);
+  const [submissionBlockOverrides, setSubmissionBlockOverrides] = useState({});
+  const [submissionBlockPendingId, setSubmissionBlockPendingId] = useState('');
   const [selectedCor, setSelectedCor] = useState(null);
   const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [complaintActivity, setComplaintActivity] = useState({ complaintId: '', activity: [], error: '' });
@@ -364,7 +367,7 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
         email: caseItem.recipientEmail,
         college: caseItem.studentDepartment || 'Not provided',
         casesCount: 1,
-        status: 'Registered student',
+        submissionBlocked: Boolean(caseItem.studentSubmissionBlocked),
       });
     });
     return [...filers.values()];
@@ -441,6 +444,28 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
     setSearchQuery(notification.caseId);
     setActiveNav('Grievance Queue');
     setNotificationsOpen(false);
+  };
+
+  const handleToggleSubmissionBlock = async (student) => {
+    const currentlyBlocked = submissionBlockOverrides[student.id] ?? student.submissionBlocked;
+    setSubmissionBlockPendingId(student.id);
+    try {
+      const result = await apiRequest(
+        `/api/auth/students/${encodeURIComponent(student.id)}/submission-blocked`,
+        { method: 'PATCH', body: JSON.stringify({ isSubmissionBlocked: !currentlyBlocked }) },
+      );
+      setSubmissionBlockOverrides((previous) => ({
+        ...previous,
+        [student.id]: result.student.is_submission_blocked,
+      }));
+      showNotification(result.student.is_submission_blocked
+        ? `New submissions blocked for ${student.name}.`
+        : `New submissions allowed for ${student.name}.`);
+    } catch (error) {
+      showNotification(`Unable to update submission access: ${error.message}`, 'error');
+    } finally {
+      setSubmissionBlockPendingId('');
+    }
   };
 
   const openCaseDetails = (caseItem) => {
@@ -1540,8 +1565,8 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
                             <span className="font-bold text-slate-700">{student.casesCount} filed</span>
                           </td>
                           <td className="py-3 px-3">
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                              {student.status}
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${(submissionBlockOverrides[student.id] ?? student.submissionBlocked) ? 'text-rose-700 bg-rose-50 border-rose-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
+                              {(submissionBlockOverrides[student.id] ?? student.submissionBlocked) ? 'Submissions blocked' : 'Registered student'}
                             </span>
                           </td>
                           <td className="py-3 px-3 text-right">
@@ -1559,6 +1584,16 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
                               className="px-2.5 py-1 text-xs font-semibold text-[#800020] hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                             >
                               Send Notice
+                            </button>
+                            <button
+                              type="button"
+                              disabled={submissionBlockPendingId === student.id}
+                              onClick={() => handleToggleSubmissionBlock(student)}
+                              className="ml-2 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              {submissionBlockPendingId === student.id
+                                ? 'Updating…'
+                                : (submissionBlockOverrides[student.id] ?? student.submissionBlocked) ? 'Unblock submissions' : 'Block submissions'}
                             </button>
                           </td>
                         </tr>
