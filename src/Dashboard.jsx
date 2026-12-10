@@ -179,6 +179,7 @@ const Dashboard = ({
   useEffect(() => {
     let active = true;
     const refreshMessages = async () => {
+      if (document.hidden) return;
       try {
         const result = await apiRequest('/api/notices');
         if (active) {

@@ -256,6 +256,7 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
   useEffect(() => {
     let active = true;
     const loadCases = async () => {
+      if (document.hidden) return;
       try {
         const result = await apiRequest('/api/complaints');
         if (active) {
@@ -263,11 +264,16 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
             mapComplaintToCase(complaint, { slaHours, urgentSlaHours })
           ));
           setCases(mappedCases);
-          setSelectedCase((current) => (
-            current
-              ? mappedCases.find((caseItem) => caseItem.id === current.id) || current
-              : null
-          ));
+          setSelectedCase((current) => {
+            if (!current) return null;
+            const refreshed = mappedCases.find((caseItem) => caseItem.id === current.id);
+            if (!refreshed) return current;
+            // List payloads omit attachment data; keep any fetched data.
+            const attachment = refreshed.attachment?.data || current.attachment?.data
+              ? current.attachment?.data ? current.attachment : refreshed.attachment
+              : refreshed.attachment;
+            return { ...refreshed, attachment };
+          });
           setAnalyticsNow(Date.now());
           setCasesError('');
         }
@@ -309,6 +315,7 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
   useEffect(() => {
     let active = true;
     const loadNotices = async () => {
+      if (document.hidden) return;
       try {
         const result = await apiRequest('/api/notices');
         if (active) setNotices(result.notices);
@@ -442,6 +449,21 @@ export default function GrievanceQueue({ user = {}, onLogout }) {
     setResponseMessage('');
     setResolutionNote('');
     setActivityError('');
+    // List payloads omit attachment data; fetch the full complaint on demand.
+    if (caseItem.attachment?.name && !caseItem.attachment?.data) {
+      apiRequest(`/api/complaints/${encodeURIComponent(caseItem.grievanceId)}`)
+        .then((result) => {
+          const attachment = result.complaint?.attachment;
+          if (!attachment?.data) return;
+          setSelectedCase((current) => (
+            current?.id === caseItem.id ? { ...current, attachment } : current
+          ));
+          setCases((previous) => previous.map((item) => (
+            item.id === caseItem.id ? { ...item, attachment } : item
+          )));
+        })
+        .catch(() => { /* leave metadata-only attachment; admin can retry by reopening */ });
+    }
   };
 
   const handleViewAnalyticsComplaint = (ticket) => {

@@ -218,6 +218,7 @@ const initializeDatabase = async () => {
         status VARCHAR(32) NOT NULL DEFAULT 'Submitted'
           CHECK (status IN ('Submitted', 'Under Review', 'In Progress', 'Resolved')),
         department VARCHAR(100) NOT NULL DEFAULT 'Awaiting assignment',
+        resolved_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
@@ -226,7 +227,8 @@ const initializeDatabase = async () => {
       ALTER TABLE complaints
       ADD COLUMN IF NOT EXISTS urgency SMALLINT NOT NULL DEFAULT 1,
       ADD COLUMN IF NOT EXISTS assigned_admin_id VARCHAR(20) REFERENCES users(id) ON DELETE SET NULL,
-      ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ
+      ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ
     `);
     await client.query(`
       DO $$
@@ -316,6 +318,12 @@ const initializeDatabase = async () => {
         'Withdrawn',
         'Closed'
       ))
+    `);
+    await client.query(`
+      UPDATE complaints
+      SET resolved_at = updated_at
+      WHERE resolved_at IS NULL
+        AND status IN ('Resolved', 'Closed')
     `);
     await client.query(`
       CREATE INDEX IF NOT EXISTS complaints_user_created_idx

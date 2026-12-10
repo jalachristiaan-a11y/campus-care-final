@@ -221,6 +221,7 @@ export default function App() {
 
     let active = true;
     const refreshComplaints = async () => {
+      if (document.hidden) return;
       try {
         const result = await apiRequest('/api/complaints');
         if (active) {

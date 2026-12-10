@@ -59,6 +59,7 @@ export default function StudentVerification({
   useEffect(() => {
     let active = true;
     const refreshStatus = () => {
+      if (document.hidden) return;
       if (corBusy) return;
       apiRequest('/api/auth/session')
         .then((result) => {
