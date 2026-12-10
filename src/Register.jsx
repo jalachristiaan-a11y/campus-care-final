@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import './Register.css';
 import { apiRequest } from './apiClient.js';
@@ -13,6 +13,13 @@ export default function Register({ onBackToLogin }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (redirectTimerRef.current) {
+      window.clearTimeout(redirectTimerRef.current);
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,7 +46,7 @@ export default function Register({ onBackToLogin }) {
       });
 
       setSuccess('Account created successfully! Redirecting to login…');
-      setTimeout(() => {
+      redirectTimerRef.current = window.setTimeout(() => {
         onBackToLogin();
       }, 1500);
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Heart, HelpCircle, Lock, Mail, MapPin, Menu, MessageSquare, Phone, Send, ShieldAlert, Sparkles, ArrowUpRight, UserCheck, Users, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock, Heart, HelpCircle, Lock, Mail, MapPin, Menu, MessageSquare, Phone, Send, ShieldAlert, Sparkles, ArrowUpRight, UserCheck, Users, X } from 'lucide-react';
 import campusBuildingBackground from './assets/campus-building-background.png';
 import campusCareLogo from './assets/campuscare-logo.png';
 import campusLawn from './assets/wmsu-campus-lawn.png';
@@ -9,7 +9,7 @@ import mainCampusBuilding from './assets/wmsu-main-campus-building.png';
 import registrarBuilding from './assets/wmsu-registrar-building.png';
 import studentCommunity from './assets/wmsu-student-community-palaro-2025.png';
 
-export default function CampusCareLanding({ onLogin }) {
+export default function CampusCareLanding({ isAuthenticated = false, onLogin }) {
   const [contactStatus, setContactStatus] = useState('');
   const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 24);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -139,6 +139,7 @@ export default function CampusCareLanding({ onLogin }) {
           <nav id="landing-nav-menu" className={`landing-nav-links${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
             <button type="button" onClick={() => scrollToSection('about')} className="landing-nav-link">About Us</button>
             <button type="button" onClick={() => scrollToSection('community')} className="landing-nav-link">Community</button>
+            <button type="button" onClick={() => scrollToSection('faq')} className="landing-nav-link">FAQ</button>
             <button type="button" onClick={() => scrollToSection('contact')} className="landing-nav-link">Contact</button>
           </nav>
 
@@ -154,7 +155,7 @@ export default function CampusCareLanding({ onLogin }) {
           </button>
 
           <button type="button" onClick={() => { setMobileMenuOpen(false); onLogin(); }} className="rounded-full bg-[#800020] px-5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#660019]">
-            Log In
+            {isAuthenticated ? 'Open Portal' : 'Log In'}
           </button>
         </header>
 
@@ -303,6 +304,65 @@ export default function CampusCareLanding({ onLogin }) {
             </div>
           </section>
 
+          <section id="faq" className="scroll-mt-24 py-16" data-scroll-reveal aria-labelledby="landing-faq-title">
+            <div className="mx-auto mb-10 max-w-2xl text-center">
+              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600">
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> Helpful Information
+              </span>
+              <h2 id="landing-faq-title" className="mb-3 text-2xl font-bold text-slate-900 sm:text-3xl">Frequently Asked Questions</h2>
+              <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+                Quick answers about getting started, verification, and tracking a concern.
+              </p>
+            </div>
+            <div className="mx-auto max-w-3xl divide-y divide-slate-200 rounded-2xl border border-slate-200/80 bg-white/90 px-5 shadow-sm sm:px-7">
+              <details className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-600">
+                  What is CampusCare?
+                  <ChevronDown className="h-4 w-4 shrink-0 text-rose-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="pt-3 text-xs leading-relaxed text-slate-600">
+                  CampusCare is WMSU&apos;s Student Complaint and Grievance Tracking System. Students can submit concerns and follow their case status through the portal.
+                </p>
+              </details>
+              <details className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-600">
+                  Can I browse the portal before my account is fully verified?
+                  <ChevronDown className="h-4 w-4 shrink-0 text-rose-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="pt-3 text-xs leading-relaxed text-slate-600">
+                  Yes. You can sign in and browse while verification is pending, but you cannot file a grievance until your WMSU email is verified and an administrator approves your COR.
+                </p>
+              </details>
+              <details className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-600">
+                  How do I complete verification?
+                  <ChevronDown className="h-4 w-4 shrink-0 text-rose-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="pt-3 text-xs leading-relaxed text-slate-600">
+                  Sign in and open Account Verification. Verify your WMSU email using the code sent to you, then upload your COR for administrator review.
+                </p>
+              </details>
+              <details className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-600">
+                  Where can I track a submitted grievance?
+                  <ChevronDown className="h-4 w-4 shrink-0 text-rose-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="pt-3 text-xs leading-relaxed text-slate-600">
+                  Sign in and open My Grievances to see your case details and current status.
+                </p>
+              </details>
+              <details className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-600">
+                  Can I edit or withdraw a grievance after submitting it?
+                  <ChevronDown className="h-4 w-4 shrink-0 text-rose-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="pt-3 text-xs leading-relaxed text-slate-600">
+                  You can edit or withdraw your grievance while its status is Submitted and before an administrator begins reviewing it.
+                </p>
+              </details>
+            </div>
+          </section>
+
           <section id="contact" className="scroll-mt-24 py-16" data-scroll-reveal>
             <div className="mx-auto mb-12 max-w-2xl text-center">
               <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-rose-100 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600">
@@ -357,8 +417,11 @@ export default function CampusCareLanding({ onLogin }) {
           </section>
         </main>
 
-        <footer className="mt-20 border-t border-slate-200/80 py-8 text-center text-xs text-slate-500">
+        <footer className="mt-20 border-t border-slate-200/80 py-8 text-center text-xs text-slate-500 flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-4">
           <p>Western Mindanao State University SCGTS — © {new Date().getFullYear()} CampusCare. All rights reserved.</p>
+          <a href="#privacy" className="font-medium text-slate-600 hover:text-rose-600 transition-colors">
+            Data Privacy (RA 10173)
+          </a>
         </footer>
       </div>
     </div>

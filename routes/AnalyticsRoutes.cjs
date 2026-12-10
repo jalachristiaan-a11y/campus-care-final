@@ -279,3 +279,7 @@ module.exports = function mountAnalytics({ app, pool, requireAdmin }) {
     }
   });
 };
+
+module.exports.buildWhere = buildWhere;
+module.exports.csvCell = csvCell;
+module.exports.MAX_EXPORT_ROWS = 50000;
