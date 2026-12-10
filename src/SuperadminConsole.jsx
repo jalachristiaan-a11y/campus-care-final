@@ -462,7 +462,7 @@ export default function SuperadminConsole({ user, onLogout }) {
                       onChange={(event) => setForm({ ...form, id: event.target.value })}
                       maxLength={20}
                       autoComplete="off"
-                      pattern="[A-Za-z0-9-]{1,20}"
+                      pattern="[A-Za-z0-9\-]{1,20}"
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900"
                       required
                     />
