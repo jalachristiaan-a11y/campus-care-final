@@ -1,19 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   Eye,
   EyeOff,
   CheckCircle2,
 } from 'lucide-react';
-import campusCareAuthBackground from './assets/campuscare-auth-background.png';
+import campusCareAuthBackground from './assets/campuscare-auth-background.webp';
 import CampusCareLanding from './CampusCareLanding.jsx';
-import Register from './Register.jsx';
-import StudentVerification from './StudentVerification.jsx';
-import Dashboard from './Dashboard.jsx';
-import SubmitGrievance from './SubmitGrievance.jsx';
-import GrievanceQueue from './GrievanceQueue.jsx';
 import FirstLoginPasswordChange from './FirstLoginPasswordChange.jsx';
-import SuperadminConsole from './SuperadminConsole.jsx';
 import PrivacyNotice from './PrivacyNotice.jsx';
+
+// Code-split the role-specific/heavy views so students don't download the
+// admin queue (incl. analytics + PDF builder) or the superadmin console,
+// and vice versa. Landing/login stay in the initial bundle.
+const Register = lazy(() => import('./Register.jsx'));
+const StudentVerification = lazy(() => import('./StudentVerification.jsx'));
+const Dashboard = lazy(() => import('./Dashboard.jsx'));
+const SubmitGrievance = lazy(() => import('./SubmitGrievance.jsx'));
+const GrievanceQueue = lazy(() => import('./GrievanceQueue.jsx'));
+const SuperadminConsole = lazy(() => import('./SuperadminConsole.jsx'));
+
+const viewLoadingFallback = (
+  <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-600" role="status">
+    Loading…
+  </div>
+);
 import { apiRequest } from './apiClient.js';
 import useScrollReveal from './useScrollReveal.js';
 
@@ -448,20 +458,24 @@ export default function App() {
 
   if (currentView === 'superadmin' && authSession?.user.role === 'superadmin') {
     return (
-      <SuperadminConsole
-        user={dashboardUser}
-        onLogout={handleGoToLogin}
-      />
+      <Suspense fallback={viewLoadingFallback}>
+        <SuperadminConsole
+          user={dashboardUser}
+          onLogout={handleGoToLogin}
+        />
+      </Suspense>
     );
   }
 
   if (currentView === 'admin') {
     return (
       <div className="app-view-transition">
-        <GrievanceQueue
-          user={dashboardUser}
-          onLogout={handleGoToLogin}
-        />
+        <Suspense fallback={viewLoadingFallback}>
+          <GrievanceQueue
+            user={dashboardUser}
+            onLogout={handleGoToLogin}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -490,9 +504,11 @@ export default function App() {
   if (currentView === 'register') {
     return (
       <div className="app-view-transition">
-        <Register
-          onBackToLogin={handleGoToLogin}
-        />
+        <Suspense fallback={viewLoadingFallback}>
+          <Register
+            onBackToLogin={handleGoToLogin}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -500,6 +516,7 @@ export default function App() {
   if (currentView === 'verification') {
     return (
       <div className="app-view-transition">
+        <Suspense fallback={viewLoadingFallback}>
         <StudentVerification
           user={dashboardUser}
           onStatusChange={handleVerificationStatusChange}
@@ -522,6 +539,7 @@ export default function App() {
           }}
           onBack={handleGoToLogin}
         />
+        </Suspense>
       </div>
     );
   }
@@ -529,6 +547,7 @@ export default function App() {
   if (currentView === 'dashboard') {
     return (
       <div className="app-view-transition">
+        <Suspense fallback={viewLoadingFallback}>
         <Dashboard
           user={dashboardUser}
           grievances={savedGrievanceState.grievances}
@@ -541,6 +560,7 @@ export default function App() {
           onLogout={handleGoToLogin}
           initialTab={dashboardTab}
         />
+        </Suspense>
       </div>
     );
   }
@@ -548,12 +568,14 @@ export default function App() {
   if (currentView === 'submit-grievance') {
     return (
       <div className="app-view-transition">
-        <SubmitGrievance
-          user={dashboardUser}
-          onCancel={handleGrievanceSubmitted}
-          onSubmit={handleSaveGrievance}
-          onViewTickets={handleOpenMyGrievances}
-        />
+        <Suspense fallback={viewLoadingFallback}>
+          <SubmitGrievance
+            user={dashboardUser}
+            onCancel={handleGrievanceSubmitted}
+            onSubmit={handleSaveGrievance}
+            onViewTickets={handleOpenMyGrievances}
+          />
+        </Suspense>
       </div>
     );
   }

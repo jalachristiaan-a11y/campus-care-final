@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, Clock, Heart, HelpCircle, Lock, Mail, MapPin, Menu, MessageSquare, Phone, Send, ShieldAlert, Sparkles, ArrowUpRight, UserCheck, Users, X } from 'lucide-react';
-import campusBuildingBackground from './assets/campus-building-background.png';
+// The login and landing hero backgrounds were byte-identical PNGs; both now
+// share the single WebP copy (photos converted from PNG at quality 80).
+import campusBuildingBackground from './assets/campuscare-auth-background.webp';
 import campusCareLogo from './assets/campuscare-logo.png';
-import campusLawn from './assets/wmsu-campus-lawn.png';
-import engineeringBuilding from './assets/wmsu-engineering-building.png';
-import heritageBuilding from './assets/wmsu-heritage-building.png';
-import mainCampusBuilding from './assets/wmsu-main-campus-building.png';
-import registrarBuilding from './assets/wmsu-registrar-building.png';
-import studentCommunity from './assets/wmsu-student-community-palaro-2025.png';
+import campusLawn from './assets/wmsu-campus-lawn.webp';
+import engineeringBuilding from './assets/wmsu-engineering-building.webp';
+import heritageBuilding from './assets/wmsu-heritage-building.webp';
+import mainCampusBuilding from './assets/wmsu-main-campus-building.webp';
+import registrarBuilding from './assets/wmsu-registrar-building.webp';
+import studentCommunity from './assets/wmsu-student-community-palaro-2025.webp';
 
 export default function CampusCareLanding({ isAuthenticated = false, onLogin }) {
   const [contactStatus, setContactStatus] = useState('');

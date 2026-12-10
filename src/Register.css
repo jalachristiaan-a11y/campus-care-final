@@ -41,7 +41,7 @@
 
 .register-hero {
   position: relative;
-  background: #1e293b url('./assets/campuscare-auth-background.png') center/cover no-repeat;
+  background: #1e293b url('./assets/campuscare-auth-background.webp') center/cover no-repeat;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
